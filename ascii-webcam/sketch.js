@@ -12,20 +12,18 @@ const SIMILARITY = 0.03;
 const SIMILAR = DENSITIES.map(([, d]) =>
   DENSITIES.map((_, k) => k).filter((k) => Math.abs(DENSITIES[k][1] - d) <= SIMILARITY)
 );
-const ICON_SIZE = 11;
+const ICON_SIZE = 8.8 * 1.15;
 const STEP = 9;
-const LIGHT_MIN = 0.2 * 255;
-const DARK_MAX = 0.4 * 255;
-const WHITE_MIN = 0.9 * 255;
-const CONTRAST = 2;
+const DARK_MAX = 0.15 * 255;
+const WHITE_MIN = 0.85 * 255;
+const CONTRAST = 12;
 
 let video;
-let iconsBlack = [];
-let iconsWhite = [];
+let icons = [];
 
 function preload() {
   for (const [n] of DENSITIES) {
-    iconsBlack.push(loadImage(`../icons/icon_${String(n).padStart(2, "0")}.png`));
+    icons.push(loadImage(`../icons/icon_${String(n).padStart(2, "0")}.png`));
   }
 }
 
@@ -33,32 +31,33 @@ function setup() {
   createCanvas(windowWidth, windowHeight);
   background(255);
   noStroke();
-  for (const icon of iconsBlack) iconsWhite.push(whiten(icon));
-  for (const icon of iconsBlack) icon.resize(ICON_SIZE, ICON_SIZE);
-  for (const icon of iconsWhite) icon.resize(ICON_SIZE, ICON_SIZE);
+  for (const icon of icons) {
+    icon.resize(ICON_SIZE, ICON_SIZE);
+    blacken(icon);
+  }
   video = createCapture(VIDEO);
   video.size(floor(width / STEP), floor(height / STEP));
   video.hide();
 }
 
-function whiten(img) {
-  const copy = img.get();
-  copy.loadPixels();
-  const n = 4 * copy.width * copy.pixelDensity() * copy.height * copy.pixelDensity();
+function blacken(img) {
+  img.loadPixels();
+  const d = img.pixelDensity();
+  const n = 4 * img.width * d * img.height * d;
   for (let i = 0; i < n; i += 4) {
-    copy.pixels[i] = 255;
-    copy.pixels[i + 1] = 255;
-    copy.pixels[i + 2] = 255;
+    img.pixels[i] = 0;
+    img.pixels[i + 1] = 0;
+    img.pixels[i + 2] = 0;
   }
-  copy.updatePixels();
-  return copy;
+  img.updatePixels();
 }
 
-function pickIcon(set, idx, i, j) {
-  const group = SIMILAR[constrain(idx, 0, SIMILAR.length - 1)];
-  if (group.length === 1) return set[idx];
+function pickIcon(idx, i, j) {
+  idx = constrain(idx, 0, icons.length - 1);
+  const group = SIMILAR[idx];
+  if (group.length === 1) return icons[idx];
   const h = ((i + 1) * 73856093 ^ (j + 1) * 19349663) >>> 0;
-  return set[group[h % group.length]];
+  return icons[group[h % group.length]];
 }
 
 function draw() {
@@ -70,19 +69,14 @@ function draw() {
     for (let i = 0; i < video.width; i++) {
       const k = (j * video.width + i) * 4;
       const raw = (video.pixels[k] + video.pixels[k + 1] + video.pixels[k + 2]) / 3;
-      if (raw < DARK_MAX) rect(i * STEP, j * STEP, STEP, STEP);
-    }
-  }
-  for (let j = 0; j < video.height; j++) {
-    for (let i = 0; i < video.width; i++) {
-      const k = (j * video.width + i) * 4;
-      const raw = (video.pixels[k] + video.pixels[k + 1] + video.pixels[k + 2]) / 3;
-      if (raw < LIGHT_MIN) continue;
+      if (raw < DARK_MAX) {
+        rect(i * STEP, j * STEP, STEP, STEP);
+        continue;
+      }
       if (raw > WHITE_MIN) continue;
-      const bright = constrain((raw / 255 - 0.5) * CONTRAST + 0.5, 0, 1) * 255;
-      const t = floor(map(bright, 0, 255, iconsBlack.length, 0));
-      const set = raw < DARK_MAX ? iconsWhite : iconsBlack;
-      image(pickIcon(set, t, i, j), i * STEP, j * STEP, ICON_SIZE, ICON_SIZE);
+      const bright = constrain(1 / (1 + exp(-CONTRAST * (raw / 255 - 0.5))), 0, 1) * 255;
+      const t = constrain(floor(map(bright, 0, 255, icons.length, 0)), 0, icons.length - 1);
+      image(pickIcon(t, i, j), i * STEP, j * STEP, ICON_SIZE, ICON_SIZE);
     }
   }
 }
