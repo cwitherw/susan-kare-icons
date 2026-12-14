@@ -1,11 +1,154 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0; url=ascii-webcam/" />
-    <title>Susan Kare Icon Webcam</title>
-  </head>
-  <body>
-    <a href="ascii-webcam/">Open the ASCII webcam</a>
-  </body>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Documenting the making of an ASCII webcam that renders your face out of Susan Kare's original Macintosh icons, built with p5.js." />
+  <title>Kare.Cam — Susan Kare ASCII Webcam</title>
+  <link rel="icon" href="icons/icon_13.png" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+</head>
+<body>
+
+<nav class="topbar">
+  <a class="topbar-logo" href="#top">Kare.Cam</a>
+  <div class="topbar-links">
+    <a href="#who">Susan Kare</a>
+    <a href="#icons">The Icons</a>
+    <a href="#process">The Process</a>
+    <a class="topbar-cta" href="ascii-webcam/">Launch Webcam</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div id="hero-canvas" aria-hidden="true"></div>
+  <div class="mac-window hero-window">
+    <div class="titlebar"><span class="titlebar-title">Kare.Cam — 1-Bit Webcam</span><span class="closebox"></span></div>
+    <div class="window-body">
+      <h1>Your face,<br>in 48 icons.</h1>
+      <p class="lede">How an ASCII webcam renders you live through Susan Kare&rsquo;s original 1984 Macintosh glyphs &mdash; one 9-pixel cell at a time.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="ascii-webcam/">Launch the ASCII Webcam &rarr;</a>
+        <a class="btn" href="#process">How it&rsquo;s made</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="who" class="section">
+  <div class="mac-window">
+    <div class="titlebar"><span class="titlebar-title">Who is Susan Kare?</span><span class="closebox"></span></div>
+    <div class="window-body two-col">
+      <div>
+        <p class="blurb">Susan Kare is an American artist and graphic designer who gave the original Macintosh its face. Hired by Apple in 1982, she designed the interface for the 1984 Mac almost entirely by drawing on a sheet of graph paper &mdash; grids of 32&times;32 pixels. From that grid came the smiling Macintosh, the trash can, the floppy disk, the bomb, and the &#8984; command-key symbol, along with the original Macintosh typefaces, including <strong>Chicago</strong>, the system font you are reading on this page in homage.</p>
+        <p class="blurb">Her icons proved that a handful of black pixels, placed with total conviction, could communicate warmth, humor, and clarity &mdash; and they defined how computer interfaces speak to us visually to this day. <em>(Chicago typeface on this page: ChicagoFLF by Casady &amp; Greene, free for personal use.)</em></p>
+        <p class="blurb small">Every icon in this project is one of Kare&rsquo;s original Mac glyphs, reduced to pure black on transparent and reused as &ldquo;ASCII characters&rdquo; for a live camera feed.</p>
+      </div>
+      <figure class="sheet-figure">
+        <img src="susan%20kare%20icons.svg" alt="Sheet of Susan Kare's original Macintosh icons rendered as dark silhouettes" />
+        <figcaption>The source glyphs &mdash; the icon set she drew for the 1984 Macintosh.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="icons" class="section">
+  <div class="mac-window">
+    <div class="titlebar"><span class="titlebar-title">The Icon Ramp</span><span class="closebox"></span></div>
+    <div class="window-body">
+      <p class="blurb">An ASCII webcam swaps characters for a live feed based on how <em>dark</em> a cell is. Instead of letters, this one uses Kare&rsquo;s icons, sorted into a ramp from <strong>lightest ink</strong> to <strong>most ink</strong>. Percentages below are exact: they are the very density values in the webcam&rsquo;s <code>DENSITIES</code> table (see <code>ascii-webcam/sketch.js</code>), measured from the blackened source icons when the ramp was built &mdash; the same numbers the live sketch uses to pick an icon per cell.</p>
+      <div class="ramp-controls">
+        <button class="btn btn-small" id="sort-density">Sort: ink coverage (the ramp)</button>
+        <button class="btn btn-small" id="sort-original">Sort: icon number</button>
+      </div>
+      <div id="icon-grid" class="icon-grid" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section id="process" class="section">
+  <div class="mac-window">
+    <div class="titlebar"><span class="titlebar-title">How It&rsquo;s Made</span><span class="closebox"></span></div>
+    <div class="window-body">
+
+      <ol class="steps">
+        <li>
+          <h3>1. Shrink the camera to a grid</h3>
+          <p>The webcam feed never needs detail. P5.js captures video and immediately downsamples it to one cell per 9&times;9-pixel square of the screen, so every cell becomes a single &ldquo;letter&rdquo; of the ASCII image.</p>
+          <pre><code>video = createCapture(VIDEO);
+video.size(floor(width / STEP), floor(height / STEP)); // STEP = 9
+video.hide();</code></pre>
+        </li>
+        <li>
+          <h3>2. Measure each icon&rsquo;s ink</h3>
+          <p>All 48 icons were blackened to pure 1-bit black and scored by how much ink they cover. Those scores form the ramp: pale icons stand in for highlights, dense icons for shadow.</p>
+          <pre><code>const DENSITIES = [
+  [26, 0.1463], [42, 0.1468], [32, 0.1577], /* ... */ [11, 0.4619],
+]; // icon number → fraction of the cell covered in ink, light → dark</code></pre>
+        </li>
+        <li>
+          <h3>3. Flatten each cell to brightness</h3>
+          <p>Each cell averages its red, green and blue into one grayscale value, then runs through a steep sigmoid (contrast 12, centered at mid-gray) to push muddy mid-tones toward black or white before choosing an icon.</p>
+          <pre><code>const raw = (px[k] + px[k+1] + px[k+2]) / 3;
+if (raw &lt; DARK_MAX)  { rect(i*STEP, j*STEP, STEP, STEP); continue; } // near-black: solid ink
+if (raw &gt; WHITE_MIN) { continue; }                                  // near-white: leave paper
+const bright = sigmoid(CONTRAST * (raw / 255 - 0.5)) * 255;</code></pre>
+        </li>
+        <li>
+          <h3>4. Map brightness onto the ramp</h3>
+          <p>Brightness is inverted onto the ramp &mdash; dark cells get ink-heavy icons, light cells get sparse ones. Icons whose ink coverage is within 0.03 of each other are grouped, and a positional hash picks among them so similar cells don&rsquo;t shimmer as the camera moves.</p>
+          <pre><code>const t = floor(map(bright, 0, 255, icons.length, 0));
+// SIMILARITY = 0.03 buckets near-identical densities;
+// a spatial hash (i, j) picks a stable icon per cell per frame</code></pre>
+        </li>
+        <li>
+          <h3>5. Draw it 1-bit style</h3>
+          <p>Icons are resized to ~10px and blitted into a 9px grid of black on white, keeping the crunchy, no-anti-aliasing spirit of the original 128K Macintosh screen. No smoothing, no color, no mercy.</p>
+        </li>
+      </ol>
+
+      <div class="constants">
+        <h3>Key constants</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Value</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>STEP</code></td><td>9 px</td><td>size of one ASCII cell</td></tr>
+            <tr><td><code>ICON_SIZE</code></td><td>10.12 px</td><td>drawn icon size (slightly overflows its cell)</td></tr>
+            <tr><td><code>DARK_MAX</code></td><td>38 / 255</td><td>below this, paint a solid black rect</td></tr>
+            <tr><td><code>WHITE_MIN</code></td><td>217 / 255</td><td>above this, paint nothing (white paper)</td></tr>
+            <tr><td><code>CONTRAST</code></td><td>12</td><td>steepness of the sigmoid tone curve</td></tr>
+            <tr><td><code>SIMILARITY</code></td><td>0.03</td><td>density tolerance for interchangeable icons</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="launch" class="section">
+  <div class="mac-window launch-window">
+    <div class="titlebar"><span class="titlebar-title">Try It</span><span class="closebox"></span></div>
+    <div class="window-body launch-body">
+      <h2>See yourself,<br>one icon at a time.</h2>
+      <p class="blurb">Opens the live webcam sketch. Your browser will ask for camera permission &mdash; nothing is recorded, uploaded, or stored. Best experienced fullscreen, in dramatic lighting, with intense 1984 energy.</p>
+      <a class="btn btn-primary btn-big" href="ascii-webcam/">Open the ASCII Webcam &rarr;</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track" id="marquee-track"></div>
+</div>
+
+<footer class="footer">
+  <p>Kare.Cam &mdash; a 1-bit webcam homage. Icons by <strong>Susan Kare</strong> for the Apple Macintosh (1984). Chicago typeface: ChicagoFLF, Casady &amp; Greene (free for personal use). Built with <a href="https://p5js.org/">p5.js</a>. <a href="#top">Back to top &uarr;</a></p>
+</footer>
+
+<script src="site.js"></script>
+</body>
 </html>
